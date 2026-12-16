@@ -7,11 +7,13 @@ export const money=value=>Number(value||0).toLocaleString("en-BD",{minimumFracti
 export function IpdPrint({data,entry,onClose}){
  const source=!entry&&data.account.finalSnapshot?data.account.finalSnapshot:data;
  const {admission:a,summary:s}=source;
+ const agreement=source.agreement||data.agreement;
  const reversed=new Set(source.entries.filter(row=>row.kind==="void").map(row=>row.replacesId));
  const entries=entry?[entry]:source.entries.filter(row=>row.kind!=="void"&&!reversed.has(row.id));
  const content=  <div className="space-y-4 text-sm"><h2 className="text-xl font-bold">{a.hospitalName}</h2><h3 className="font-semibold">{entry?"IPD Receipt":data.account.finalizedAt?"Final IPD Bill":"IPD Bill Statement"}</h3>
    <p>{a.patientName} · MRN {a.mrn}<br/>{a.admissionNumber} · {a.doctorName}</p>
    {entry&&<p className="break-all">Receipt: IPD-{entry.id}<br/>{bangladeshTimestamp(entry.createdAt)} · {entry.author}</p>}
+   {!entry&&agreement?.enabled&&<section className="rounded border p-3"><h4 className="font-semibold">Contract amount</h4><p>Package amount: BDT {money(agreement.amount)} | Included stay: {agreement.includedDays} day(s)</p><p>Actual covered charges: BDT {money(agreement.coveredCharges)} | Separate charges: BDT {money(agreement.separateCharges)}</p><p>Package discount: BDT {money(agreement.packageDiscount)} | Other discount: BDT {money(agreement.regularDiscount)} | Discharge discount: BDT {money(agreement.dischargeDiscount)}</p><p className="mt-1 text-xs">Medicine, laboratory, ICU and extra stay charges are separate.</p></section>}
    <table className="w-full text-left"><thead><tr className="border-b"><th className="py-2">Description</th><th>Quantity × rate</th><th className="text-right">BDT</th></tr></thead><tbody>{entries.map(e=><tr key={e.id} className="border-b"><td className="py-2">{e.name||e.kind.replaceAll("_"," ")}<p className="text-xs">{e.description}{e.method?` · ${e.method}`:""}</p></td><td>{e.quantity?`${e.quantity} × ${money(e.unitPrice)}`:"—"}</td><td className="text-right">{money(e.amount)}</td></tr>)}</tbody></table>
    {!entry&&<div className="ml-auto max-w-xs space-y-1">{[["Gross",s.gross],["Discount",s.discount],["Net bill",s.net],["Paid / advance applied",s.paid],["Due",s.due],["Unused advance",s.advance],["Refundable credit",s.credit]].map(([title,value])=><p key={title} className="flex justify-between gap-8"><span>{title}</span><strong>{money(value)}</strong></p>)}</div>}
    <p className="text-xs">All amounts in BDT. Times shown in Asia/Dhaka. Corrections remain available in the bill history.</p>

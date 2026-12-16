@@ -20,7 +20,7 @@ test("Users references manage non-login contacts, default selection and booking 
       return send({ items, total: items.length, page: 1, pageSize: 20, defaultReference: refs.find(row => row.isDefault && !row.deleted) || null });
     }
     if (path === "/references" && method === "POST") {
-      const n = nextId++, row = { ...request.postDataJSON(), id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12,"0")}`, code: `REF${String(n).padStart(6,"0")}`, revision: 1, isDefault: false };
+      const n = nextId++, row = { ...request.postDataJSON(), id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12,"0")}`, code: String(n).padStart(3,"0"), revision: 1, isDefault: false };
       refs.push(row); return send(row);
     }
     if (path === "/references/default") {
@@ -58,8 +58,8 @@ test("Users references manage non-login contacts, default selection and booking 
   };
   await create("Default Referral"); await create("Other Referral");
   await page.getByLabel("Default reference",{exact:true}).selectOption(refs[0].id);
-  await expect(page.getByRole("row").filter({hasText:"REF000001"}).getByRole("button",{name:"Delete",exact:true})).toBeDisabled();
-  const other = page.getByRole("row").filter({hasText:"REF000002"});
+  await expect(page.getByRole("row").filter({hasText:"001"}).getByRole("button",{name:"Delete",exact:true})).toBeDisabled();
+  const other = page.getByRole("row").filter({hasText:"002"});
   await other.getByRole("button",{name:"Edit",exact:true}).click();
   let dialog = page.getByRole("dialog",{name:"Edit reference",exact:true});
   await dialog.getByLabel("Designation",{exact:true}).fill("Senior Consultant");
@@ -69,15 +69,15 @@ test("Users references manage non-login contacts, default selection and booking 
   await page.getByRole("button",{name:"Book appointment",exact:true}).click();
   await expect(page).toHaveURL(/\/appointments\/book/);
   dialog = page.locator("form").filter({has:page.getByLabel("Doctor name",{exact:true})});
-  await expect(dialog).toContainText("REF000001"); await expect(dialog).toContainText("Default Referral");
+  await expect(dialog).toContainText("001"); await expect(dialog).toContainText("Default Referral");
   const search = dialog.getByLabel("Reference (ID or name)",{exact:true});
   await search.fill("Other");
-  await dialog.getByRole("list",{name:"Reference search results"}).getByRole("button",{name:/REF000002/}).click();
-  await expect(dialog).toContainText("REF000002");
-  await search.fill("REF000001");
+  await dialog.getByRole("list",{name:"Reference search results"}).getByRole("button",{name:/002/}).click();
+  await expect(dialog).toContainText("002");
+  await search.fill("001");
   await expect(search).toHaveValue("");
   await expect(dialog).toContainText("Default Referral");
-  await search.fill("REF000002"); await expect(search).toHaveValue("");
+  await search.fill("002"); await expect(search).toHaveValue("");
   await dialog.getByLabel("Doctor name",{exact:true}).selectOption(doctorId);
   await dialog.getByLabel("Phone number",{exact:true}).fill("01899999999");
   await dialog.getByLabel("Patient name",{exact:true}).fill("Referred Patient");
@@ -87,15 +87,15 @@ test("Users references manage non-login contacts, default selection and booking 
   await dialog.getByRole("button",{name:"Book appointment",exact:true}).click(); await expect(dialog).toHaveCount(0);
   await page.getByRole("link",{name:"View appointments",exact:true}).click();
   const booked = page.getByRole("row").filter({hasText:"Referred Patient"});
-  await expect(booked).toContainText("Other Referral"); await expect(booked).toContainText("REF000002");
+  await expect(booked).toContainText("Other Referral"); await expect(booked).toContainText("002");
   expect(writes.find(row=>row.path==="/appointments/reception").body.referenceId).toBe(refs[1].id);
   await booked.getByRole("button",{name:"View",exact:true}).click();
   await expect(page.getByRole("dialog")).toContainText("Other Referral");
   await page.getByRole("dialog").getByRole("button",{name:"Close",exact:true}).last().click();
   await page.getByRole("link",{name:"Reference",exact:true}).click();
-  await page.getByRole("row").filter({hasText:"REF000002"}).getByRole("button",{name:"Delete",exact:true}).click();
+  await page.getByRole("row").filter({hasText:"002"}).getByRole("button",{name:"Delete",exact:true}).click();
   await page.getByRole("dialog",{name:"Delete reference?",exact:true}).getByRole("button",{name:"Delete reference",exact:true}).click();
-  await expect(page.getByRole("row").filter({hasText:"REF000002"})).toHaveCount(0);
+  await expect(page.getByRole("row").filter({hasText:"002"})).toHaveCount(0);
   expect(writes.filter(row=>row.path.startsWith("/users"))).toEqual([]);
   const accessibility = await new AxeBuilder({page}).analyze(); expect(accessibility.violations).toEqual([]);
   expect(errors).toEqual([]);

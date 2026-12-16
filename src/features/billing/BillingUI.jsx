@@ -8,6 +8,7 @@ import {Modal} from "@/components/ui/Modal";
 import {bangladeshTimestamp} from "@/lib/time";
 import {useAppSelector} from "@/store/hooks";
 import {useRecordBillingPaymentMutation,useSettleLabBillMutation} from "./billingApi";
+const createRequestKey=()=>"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16);});
 
 export const money=value=>Number(value ?? 0).toLocaleString("en-BD",{minimumFractionDigits:2,maximumFractionDigits:2});
 export const timestamp=value=>value?bangladeshTimestamp(value):"-";
@@ -29,7 +30,7 @@ export function PaymentForm({kind,account,onClose,onSaved}){
   return <Modal open title={doctor?"Pay doctor bill":"Collect lab payment"} size={doctor?"md":"lg"} onClose={busy?()=>{}:onClose}><form className="space-y-4" onSubmit={async event=>{
     event.preventDefault();setError(null);
     if(!valid)return;
-    if(!requestKey.current)requestKey.current=crypto.randomUUID();
+    if(!requestKey.current)requestKey.current=createRequestKey();
     try{
       const body={id:account.id,requestKey:requestKey.current,amount,method};
       const response=discounting?await settleBill({...body,expectedDue:balance,reason}).unwrap():await save({...body,kind}).unwrap();

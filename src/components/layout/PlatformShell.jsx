@@ -48,7 +48,7 @@ export function PlatformShell({ children }) {
           <span className="truncate text-sm font-semibold">Platform Admin</span>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto p-2">
+        <nav className="flex-1 space-y-1 overflow-y-auto scrollbar-hidden p-2">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = pathname?.startsWith(item.href);
@@ -101,7 +101,7 @@ export function PlatformShell({ children }) {
           </div>
           <ThemeToggle />
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto p-6">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto scrollbar-hidden p-6">{children}</main>
       </div>
     </div>
   );

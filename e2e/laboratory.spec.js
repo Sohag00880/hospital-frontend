@@ -3,6 +3,7 @@ const AxeBuilder=require("@axe-core/playwright").default;
 const patientId="11111111-1111-4111-8111-111111111111",testId="22222222-2222-4222-8222-222222222222",orderId="33333333-3333-4333-8333-333333333333",sampleId="44444444-4444-4444-8444-444444444444",itemId="55555555-5555-4555-8555-555555555555",parameterId="66666666-6666-4666-8666-666666666666";
 async function install(page,grants,{due=0,parameters,multiple=false,newBooking=false,diagnostic=false,multipleDue=false}={}){
   const catalog=[{id:testId,amount:"450.25",code:"TEST",name:"Configured Test",specimenType:"blood",parameters:parameters||[{id:parameterId,label:"Configured parameter",type:"numeric",unit:"unit",referenceRange:"Configured range"}],active:true,revision:1}];
+  const categories=[],groups=[];
   if(diagnostic)catalog.push({id:"77777777-7777-4777-8777-777777777777",category:"radiology",amount:"500.00",code:"USG",name:"USG Abdomen",specimenType:"usg",active:true,revision:1,parameters:[{id:"77777777-7777-4777-8777-777777777778",label:"Findings",type:"text",unit:"",referenceRange:""},{id:"77777777-7777-4777-8777-777777777779",label:"Impression",type:"text",unit:"",referenceRange:""}]});
   const patient={id:patientId,mrn:"000001",name:"Lab Patient",firstName:"Lab",lastName:"Patient"};
   const writes=[],patches=[];let order=null,allowPrintWithDue=false,revision=0,otherAllowed=false,otherRevision=0;
@@ -20,8 +21,30 @@ async function install(page,grants,{due=0,parameters,multiple=false,newBooking=f
     if(path.startsWith("/auth/"))return send({user:{id:patientId,tenantId:testId,fullName:"Lab Staff"},accessToken:"fixture",permissions:grants,roles:["staff"],isPlatformAdmin:false});
     if(path==="/branding/appearance")return send({displayName:"Test Hospital"});
     if(path==="/patients")return send({items:[patient],total:1,page:1,pageSize:10});
+    if(path==="/laboratory/test-categories"){
+      if(req.method()==="POST"){const row={id:crypto.randomUUID(),...req.postDataJSON(),revision:1};categories.push(row);writes.push(path);return send(row,201);}
+      return send(categories);
+    }
+    if(path==="/laboratory/test-groups"){
+      if(req.method()==="POST"){const row={id:crypto.randomUUID(),...req.postDataJSON(),revision:1};groups.push(row);writes.push(path);return send(row,201);}
+      return send(groups.map(group=>({...group,pathologyCategoryName:categories.find(category=>category.id===group.pathologyCategoryId)?.name,specimenType:categories.find(category=>category.id===group.pathologyCategoryId)?.specimenType})));
+    }
+    if(path.startsWith("/laboratory/test-groups/")&&req.method()==="PATCH"){
+      const row=groups.find(item=>item.id===path.split("/").pop());if(!row)return send(null,404);Object.assign(row,req.postDataJSON(),{revision:row.revision+1});writes.push(path);return send(row);
+    }
+    if(path.startsWith("/laboratory/test-groups/")&&req.method()==="DELETE"){
+      const index=groups.findIndex(item=>item.id===path.split("/").pop());if(index<0)return send(null,404);groups.splice(index,1);writes.push(path);return send({id:path.split("/").pop()});
+    }
+    if(path.startsWith("/laboratory/test-categories/")&&req.method()==="PATCH"){
+      const row=categories.find(item=>item.id===path.split("/").pop());if(!row)return send(null,404);
+      Object.assign(row,req.postDataJSON(),{revision:row.revision+1});writes.push(path);return send(row);
+    }
+    if(path.startsWith("/laboratory/test-categories/")&&req.method()==="DELETE"){
+      const index=categories.findIndex(item=>item.id===path.split("/").pop());if(index<0)return send(null,404);
+      categories.splice(index,1);writes.push(path);return send({id:path.split("/").pop()});
+    }
     if(path==="/laboratory/tests"){
-      if(req.method()==="POST"){const row={id:crypto.randomUUID(),...req.postDataJSON(),revision:1};catalog.push(row);writes.push(path);return send(row,201);}
+      if(req.method()==="POST"){const body=req.postDataJSON(),matched=categories.find(item=>item.id===body.pathologyCategoryId),row={id:crypto.randomUUID(),...body,specimenType:body.specimenType||matched?.specimenType,pathologyCategoryName:matched?.name||null,revision:1};catalog.push(row);writes.push(path);return send(row,201);}
       return send(catalog);
     }
     if(path==="/laboratory/orders"){
@@ -81,6 +104,11 @@ async function install(page,grants,{due=0,parameters,multiple=false,newBooking=f
     order.finalReport={...order,hospital:{displayName:"Test Hospital",address:"Test address"},patient};
   }};
 }
+async function addPathologyCategory(page,name="Biochemistry",specimenType="serum"){
+ await page.getByRole("button",{name:"Add category",exact:true}).click();const dialog=page.getByRole("dialog");
+ await dialog.getByLabel("Category name",{exact:true}).fill(name);await dialog.getByLabel("Specimen type",{exact:true}).fill(specimenType);await dialog.getByRole("button",{name:"Create category",exact:true}).click();await expect(dialog).toHaveCount(0);
+ await page.getByRole("button",{name:"Add group",exact:true}).last().click();const group=page.getByRole("dialog");await group.getByLabel("Group name",{exact:true}).fill("General");await group.getByLabel("Machine name",{exact:true}).fill("Not specified");await group.getByRole("button",{name:"Create group",exact:true}).click();await expect(group).toHaveCount(0);
+}
 test("laboratory separates sample collection from result entry and prints finalized results",async({page},testInfo)=>{
   test.setTimeout(120000);
   const {writes}=await install(page,["lab.view","lab.create","lab.update","lab.approve","lab.export","patient.view"]);
@@ -136,12 +164,22 @@ test("laboratory separates sample collection from result entry and prints finali
 });
 test("laboratory catalog saves staff-defined parameters",async({page})=>{
   await install(page,["lab.view","lab.update"]);await page.goto("/laboratory/tests");
+  await addPathologyCategory(page);
   await page.getByRole("button",{name:"Add test",exact:true}).click();const dialog=page.getByRole("dialog");
   await dialog.getByLabel("Test code",{exact:true}).fill("NEW");await dialog.getByLabel("Test name",{exact:true}).fill("New configured test");
-  await dialog.getByLabel("Specimen type",{exact:true}).fill("Urine");await dialog.getByLabel("Parameter 1 name",{exact:true}).fill("Manual parameter");
+  await dialog.getByLabel("Test category",{exact:true}).selectOption({label:"Biochemistry · serum"});await expect(dialog.getByLabel("Specimen type",{exact:true})).toHaveCount(0);await dialog.getByLabel("Parameter 1 name",{exact:true}).fill("Manual parameter");
   await dialog.getByLabel("Test amount (BDT)",{exact:true}).fill("250.50");
   await dialog.getByRole("button",{name:"Save test",exact:true}).click();await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("row").filter({hasText:"New configured test"})).toBeVisible();
+});
+test("pathology categories can be created, renamed, removed and assigned to a test",async({page})=>{
+ await install(page,["lab.view","lab.update"]);await page.goto("/laboratory/tests");
+ await addPathologyCategory(page);let dialog=page.getByRole("dialog");await expect(page.getByText("Biochemistry · serum",{exact:false})).toBeVisible();
+ await page.getByRole("button",{name:"Edit Biochemistry"}).click();dialog=page.getByRole("dialog");await dialog.getByLabel("Category name",{exact:true}).fill("Clinical Biochemistry");await dialog.getByLabel("Specimen type",{exact:true}).fill("plasma");await dialog.getByRole("button",{name:"Save changes",exact:true}).click();await expect(dialog).toHaveCount(0);await expect(page.getByText("Clinical Biochemistry",{exact:false})).toBeVisible();
+ page.once("dialog",confirmation=>confirmation.accept());await page.getByRole("button",{name:"Delete group General"}).click();page.once("dialog",confirmation=>confirmation.accept());await page.getByRole("button",{name:"Delete Clinical Biochemistry"}).click();await expect(page.getByText("No categories yet.")).toBeVisible();
+ await addPathologyCategory(page);dialog=page.getByRole("dialog");
+ await page.getByRole("button",{name:"Add test",exact:true}).click();dialog=page.getByRole("dialog");await dialog.getByLabel("Test code",{exact:true}).fill("BIO");await dialog.getByLabel("Test name",{exact:true}).fill("Liver Function Test");await dialog.getByLabel("Test category",{exact:true}).selectOption({label:"Biochemistry · serum"});await dialog.getByLabel("Test amount (BDT)",{exact:true}).fill("500");await dialog.getByLabel("Parameter 1 name",{exact:true}).fill("ALT");
+ const saving=page.waitForRequest(request=>request.method()==="POST"&&request.url().endsWith("/laboratory/tests"));await dialog.getByRole("button",{name:"Save test",exact:true}).click();const payload=(await saving).postDataJSON();expect(payload.pathologyCategoryId).toBeTruthy();expect(payload.pathologyGroupId).toBeTruthy();expect(payload.specimenType).toBeUndefined();await expect(dialog).toHaveCount(0);await expect(page.getByRole("row").filter({hasText:"Liver Function Test"})).toContainText("Biochemistry");
 });
 test("laboratory access denial makes no laboratory requests",async({page})=>{
   const requests=[];await install(page,[]);page.on("request",request=>{if(request.url().includes("/api/v1/laboratory"))requests.push(request.url());});
@@ -177,11 +215,12 @@ test("patient due blocks report printing until billing checkbox grants permissio
 
 test("report templates create editable layouts without copying patient results",async({page})=>{
  await install(page,["lab.view","lab.update"]);await page.goto('/laboratory/tests');
+ await addPathologyCategory(page,"Hormone analysis","blood");
  const presets=page.getByRole('region',{name:'Report templates'});await expect(presets.getByRole('button')).toHaveCount(8);
  await presets.getByRole('button',{name:/TSH/}).click();let dialog=page.getByRole('dialog');await expect(dialog.getByLabel('Test code',{exact:true})).toHaveValue('TSH');await expect(dialog.getByLabel('Test amount (BDT)',{exact:true})).toHaveValue('');await expect(dialog.getByLabel('Parameter 1 reference range',{exact:true})).toHaveValue(/3rd trimester/);
  await dialog.getByRole('button',{name:'Preview report layout',exact:true}).click();await expect(dialog.getByRole('region',{name:'Report layout preview'})).toContainText('Not entered');await dialog.getByLabel('Test amount (BDT)',{exact:true}).fill('700');
- const saving=page.waitForRequest(request=>request.method()==='POST'&&request.url().endsWith('/laboratory/tests'));await dialog.getByRole('button',{name:'Save test',exact:true}).click();const payload=(await saving).postDataJSON();expect(payload.parameters[0].section).toBe('Hormone analysis');expect(payload.parameters[0].referenceRange).toContain('1st trimester');expect(payload.parameters[0].value).toBeUndefined();await expect(dialog).toHaveCount(0);
- await presets.getByRole('button',{name:/Semen Analysis \(Detailed\)/}).click();dialog=page.getByRole('dialog');await expect(dialog.getByLabel('Specimen type',{exact:true})).toHaveValue('semen');await expect(dialog.getByLabel('Parameter 15 type',{exact:true})).toHaveValue('choice');await expect(dialog.getByLabel('Parameter 15 choices',{exact:true})).toHaveValue('Present\nAbsent');await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+ await dialog.getByLabel('Test category',{exact:true}).selectOption({label:'Hormone analysis · blood'});const saving=page.waitForRequest(request=>request.method()==='POST'&&request.url().endsWith('/laboratory/tests'));await dialog.getByRole('button',{name:'Save test',exact:true}).click();const payload=(await saving).postDataJSON();expect(payload.specimenType).toBeUndefined();expect(payload.pathologyCategoryId).toBeTruthy();expect(payload.parameters[0].section).toBe('Hormone analysis');expect(payload.parameters[0].referenceRange).toContain('1st trimester');expect(payload.parameters[0].value).toBeUndefined();await expect(dialog).toHaveCount(0);
+ await presets.getByRole('button',{name:/Semen Analysis \(Detailed\)/}).click();dialog=page.getByRole('dialog');await expect(dialog.getByLabel('Specimen type',{exact:true})).toHaveCount(0);await expect(dialog.getByLabel('Parameter 15 type',{exact:true})).toHaveValue('choice');await expect(dialog.getByLabel('Parameter 15 choices',{exact:true})).toHaveValue('Present\nAbsent');await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
 });
 test("sectioned results support choices and optional notes before final report",async({page})=>{
  const optionId='77777777-7777-4777-8777-777777777777';
@@ -192,7 +231,7 @@ test("sectioned results support choices and optional notes before final report",
 test("full urine layout saves every parameter and prints both supplied pages of findings",async({page})=>{
  test.setTimeout(120000);
  const parameters=[];const setup=await install(page,["lab.view","lab.update","lab.approve","lab.export"],{parameters});
- await page.goto('/laboratory/tests');await page.getByRole('region',{name:'Report templates'}).getByRole('button',{name:/Urine R\/E/}).click();const catalog=page.getByRole('dialog');await expect(catalog.getByLabel('Parameter 31 name',{exact:true})).toHaveValue('Others');await catalog.getByLabel('Test amount (BDT)',{exact:true}).fill('350');const saving=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('/laboratory/tests'));await catalog.getByRole('button',{name:'Save test',exact:true}).click();parameters.push(...(await saving).postDataJSON().parameters);expect(parameters).toHaveLength(31);await expect(catalog).toHaveCount(0);
+ await page.goto('/laboratory/tests');await addPathologyCategory(page,"Urinalysis","urine");await page.getByRole('region',{name:'Report templates'}).getByRole('button',{name:/Urine R\/E/}).click();const catalog=page.getByRole('dialog');await expect(catalog.getByLabel('Parameter 31 name',{exact:true})).toHaveValue('Others');await catalog.getByLabel('Test category',{exact:true}).selectOption({label:'Urinalysis · urine'});await catalog.getByLabel('Test amount (BDT)',{exact:true}).fill('350');const saving=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('/laboratory/tests'));await catalog.getByRole('button',{name:'Save test',exact:true}).click();parameters.push(...(await saving).postDataJSON().parameters);expect(parameters).toHaveLength(31);await expect(catalog).toHaveCount(0);
  setup.setProcessing();await page.goto('/laboratory/result-entry');await page.getByRole('button',{name:'Open results',exact:true}).click();const dialog=page.getByRole('main');
  await dialog.getByRole('button',{name:'Entry Result',exact:true}).click();
  for(const [i,parameter] of parameters.entries()){if(parameter.required===false)continue;const label=`Configured Test: ${parameter.label}${parameter.unit?` (${parameter.unit})`:''}`;await expect(dialog.getByLabel(label,{exact:true})).toHaveValue('');await dialog.getByLabel(label,{exact:true}).fill(`Finding ${i+1}`);}

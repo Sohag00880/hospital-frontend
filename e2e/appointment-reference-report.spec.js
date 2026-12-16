@@ -11,7 +11,7 @@ test("reference submenu filters appointments and doctors with refund and cancell
     const send=data=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({success:true,data})});
     if(path.startsWith("/auth/"))return send({user:{id:first,tenantId:second,fullName:"Reception One"},accessToken:"fixture",permissions:["appointment.view"],roles:["staff"],isPlatformAdmin:false});
     if(path==="/branding/appearance")return send({displayName:"Hospital"});
-    if(path==="/appointments/booking-references"){const date=url.searchParams.get("date");return send(date===empty?[]:date===other?[{id:second,name:"Referral Two",code:"REF000002",count:1}]:[{id:first,name:"Referral One",code:"REF000001",count:3}]);}
+    if(path==="/appointments/booking-references"){const date=url.searchParams.get("date");return send(date===empty?[]:date===other?[{id:second,name:"Referral Two",code:"002",count:1}]:[{id:first,name:"Referral One",code:"001",count:3}]);}
     if(path==="/appointments/booking-doctors")return send(url.searchParams.get("referenceId")===first?[{id:doctorOne,fullName:"Dr Test",count:2},{id:doctorTwo,fullName:"Dr Refund",count:1}]:[{id:doctorThree,fullName:"Dr Second User",count:1}]);
     if(path==="/appointments"){
       const user=url.searchParams.get("referenceId"),date=url.searchParams.get("date");const doctor=url.searchParams.get("doctorId");requests.push({user,date,doctor});
@@ -28,7 +28,7 @@ test("reference submenu filters appointments and doctors with refund and cancell
   await expect(page.getByRole("heading",{name:"Appointments By Reference",exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"Print",exact:true})).toHaveCount(0);
   const select=page.getByLabel("Reference",{exact:true});
-  await expect(select.locator("option")).toHaveText(["Select a reference","Referral One (REF000001) (3)"]);
+  await expect(select.locator("option")).toHaveText(["Select a reference","Referral One (001) (3)"]);
   const doctor=page.getByLabel("Doctor",{exact:true});
   await expect(doctor).toBeDisabled();
   expect(requests).toEqual([]);
@@ -55,7 +55,7 @@ test("reference submenu filters appointments and doctors with refund and cancell
   await doctor.selectOption(doctorTwo);
   await page.getByLabel("Appointment date",{exact:true}).fill(other);
   await expect(select).toHaveValue("");await expect(doctor).toHaveValue("");await expect(doctor).toBeDisabled();
-  await expect(select.locator("option")).toHaveText(["Select a reference","Referral Two (REF000002) (1)"]);
+  await expect(select.locator("option")).toHaveText(["Select a reference","Referral Two (002) (1)"]);
   await expect(page.getByRole("cell",{name:/First Patient/})).toHaveCount(0);
   await select.selectOption(second);
   await expect(page.getByRole("cell",{name:/Second Patient/})).toBeVisible();

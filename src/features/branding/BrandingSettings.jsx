@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import Image from "next/image";
 import { useAppSelector } from "@/store/hooks";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card } from "@/components/ui/Card";
@@ -21,9 +22,10 @@ export function BrandingSettings({ scope = "tenant" }) {
   return <div className="space-y-6"><PageHeader title={scope === "platform" ? "Platform branding" : "Branding"} description="Manage display identity, colors and login/print presentation. Saving applies changes immediately." /><BrandingForm scope={scope} data={query.data.data} /></div>;
 }
 function BrandingForm({ scope, data }) {
-  const { register, handleSubmit, reset, formState: { isDirty } } = useForm({ defaultValues: data.branding });
+  const { register, handleSubmit, reset, setValue, watch, formState: { isDirty } } = useForm({ defaultValues: data.branding });
   const [save, saving] = useSaveBrandingMutation(), [inherit, inheriting] = useResetBrandingMutation(), [preview, previewing] = usePreviewBrandingMutation();
   const [error, setError] = useState(null), [notice, setNotice] = useState(null), [sample, setSample] = useState(null);
+  const logoUrl = watch("logoUrl");
   const busy = saving.isLoading || inheriting.isLoading || previewing.isLoading;
   const submit = handleSubmit(async (values) => {
     setError(null); setNotice(null);
@@ -43,7 +45,24 @@ function BrandingForm({ scope, data }) {
   return <Card><form onSubmit={submit} className="space-y-5">
     <p className="text-sm text-muted-foreground">Branding is separate from your organization&apos;s official name and support settings. Contact details remain private unless you choose to publish them.</p>
     <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-      {[["displayName", "Display name", 200], ["shortName", "Short name", 60], ["logoUrl", "Hospital logo URL", 500], ["primaryColor", "Primary color", 7], ["accentColor", "Accent color", 7], ["phone", "Contact phone", 30], ["email", "Contact email", 255], ["website", "Website", 500]].map(([key, label, max]) => <div key={key} className="space-y-1.5"><label htmlFor={`branding-${key}`} className="block text-sm font-medium">{label}</label><Input id={`branding-${key}`} {...register(key)} maxLength={max} required={key === "displayName" || key.endsWith("Color")} type={key === "email" ? "email" : ["website","logoUrl"].includes(key) ? "url" : "text"} pattern={key.endsWith("Color") ? "#[0-9a-fA-F]{6}" : undefined} placeholder={key.endsWith("Color") ? "#2563eb" : undefined} /></div>)}
+      <div className="space-y-2 sm:col-span-2">
+        <label htmlFor="branding-logo" className="block text-sm font-medium">Hospital logo</label>
+        <input id="branding-logo" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} className="block w-full text-sm" onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (!file) return;
+          if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 1_000_000) {
+            setError("Choose a PNG, JPEG, or WebP logo smaller than 1 MB."); event.target.value = ""; return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => { setError(null); setValue("logoUrl", String(reader.result), { shouldDirty: true, shouldValidate: true }); };
+          reader.onerror = () => setError("The logo file could not be read. Try another image.");
+          reader.readAsDataURL(file);
+        }} />
+        <input type="hidden" {...register("logoUrl")} />
+        {logoUrl && <div className="flex items-center gap-3"><Image src={logoUrl} alt="Hospital logo preview" width={160} height={64} unoptimized className="h-16 w-40 rounded border object-contain p-1" /><Button type="button" variant="outline" disabled={busy} onClick={() => { setValue("logoUrl", "", { shouldDirty: true, shouldValidate: true }); const input = document.getElementById("branding-logo"); if (input) input.value = ""; }}>Remove logo</Button></div>}
+        <p className="text-sm text-muted-foreground">Upload a PNG, JPEG, or WebP image up to 1 MB.</p>
+      </div>
+      {[["displayName", "Display name", 200], ["shortName", "Short name", 60], ["primaryColor", "Primary color", 7], ["accentColor", "Accent color", 7], ["phone", "Contact phone", 30], ["email", "Contact email", 255], ["website", "Website", 500]].map(([key, label, max]) => <div key={key} className="space-y-1.5"><label htmlFor={`branding-${key}`} className="block text-sm font-medium">{label}</label><Input id={`branding-${key}`} {...register(key)} maxLength={max} required={key === "displayName" || key.endsWith("Color")} type={key === "email" ? "email" : key === "website" ? "url" : "text"} pattern={key.endsWith("Color") ? "#[0-9a-fA-F]{6}" : undefined} placeholder={key.endsWith("Color") ? "#2563eb" : undefined} /></div>)}
       {[["address", "Contact address", 500], ["printHeader", "Print header", 1000], ["printFooter", "Print footer", 1000]].map(([key, label, max]) => <div key={key} className="space-y-1.5"><label htmlFor={`branding-${key}`} className="block text-sm font-medium">{label}</label><Textarea id={`branding-${key}`} {...register(key)} maxLength={max} /></div>)}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...register("showLoginBranding")} />Show branding on login</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...register("publicContacts")} />Publish contact details on login</label>

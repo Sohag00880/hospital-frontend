@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 
-export const demographicDefaults = { firstName: "", lastName: "", preferredName: "", ageYears:"", ageRecordedOn:"", dateOfBirth: "", birthDateEstimated: false, sex: "unknown", genderIdentity: "", bloodGroup: "", maritalStatus: "unknown", phone: "", email: "", occupation: "", nationality: "", preferredLanguage: "", deceasedDate: "" };
+export const demographicDefaults = { firstName: "", lastName: "", preferredName: "", ageYears:"", ageRecordedOn:"", dateOfBirth: "", birthDateEstimated: false, sex: "unknown", genderIdentity: "", bloodGroup: "", maritalStatus: "unknown", phone: "", email: "", parentsName:"", fatherName:"", motherName:"", contactName:"", occupation: "", nationality: "", preferredLanguage: "", deceasedDate: "" };
 export const contactDefaults = { kind: "emergency", name: "", relationship: "", phone: "", alternatePhone: "", email: "", address: "", isPrimary: false, notes: "" };
 export const addressDefaults = { kind: "current", line1: "", line2: "", city: "", district: "", state: "", postalCode: "", country: "BD", isPrimary: false };
 export const identifierDefaults = { type: "national_id", value: "", issuingCountry: "BD" };
@@ -35,6 +35,7 @@ export function DemographicFields({ values, onChange }) {
     <Field label="Gender identity" name="genderIdentity" maxLength={80} value={values.genderIdentity} onChange={onChange} />
     <Field label="Blood group" name="bloodGroup" value={values.bloodGroup} onChange={onChange} options={[{ value: "", label: "Not recorded" }, "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "unknown"]} />
     <Field label="Marital status" name="maritalStatus" value={values.maritalStatus} onChange={onChange} options={["unknown", "single", "married", "divorced", "widowed", "other"]} />
+    {[ ["parentsName","Parents name"],["fatherName","Father name"],["motherName","Mother name"],["contactName","Contact name"] ].map(([name,label])=><Field key={name} name={name} label={label} maxLength={200} value={values[name]} onChange={onChange}/>)}
     <Field label="Occupation" name="occupation" maxLength={120} value={values.occupation} onChange={onChange} />
     <Field label="Nationality" name="nationality" maxLength={80} value={values.nationality} onChange={onChange} />
     <Field label="Preferred language" name="preferredLanguage" maxLength={80} value={values.preferredLanguage} onChange={onChange} />

@@ -21,7 +21,7 @@ async function install(page,{allowed=true,conflict=false}={}){
   }
   if(path==='/appointments/doctors')return send(url.searchParams.get('date')===tomorrow()?[{id:ids.nextDoctor,fullName:'Dr Next Day'}]:[{id:ids.doctor,fullName:'Dr Original'}]);
   if(path==='/appointments/schedules'){const next=url.searchParams.get('date')===tomorrow();return send([{id:next?ids.nextSession:ids.session,doctorId:next?ids.nextDoctor:ids.doctor,doctorName:next?'Dr Next Day':'Dr Original',date:next?tomorrow():today(),timeZone:'Asia/Dhaka',startMinute:540,endMinute:600,room:'201',status:'active'}]);}
-  if(path==='/appointments/queue')return send([]);
+  
   if(path==='/appointments')return send({items:[current],total:1,page:1,pageSize:20,counts:{pending:1},amounts:{pending:{amount:'500.00'}}});
   return send(null);
  });return {writes,searches};

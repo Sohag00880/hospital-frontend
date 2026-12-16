@@ -1,7 +1,14 @@
 import {baseApi} from "@/store/api/baseApi";
 const refresh=(_result,error)=>error?[]:["Laboratory"];
 export const laboratoryApi=baseApi.injectEndpoints({endpoints:builder=>({
+  labTestCategories:builder.query({query:()=>"/laboratory/test-categories",providesTags:["LabTestCategories"]}),
+  labTestGroups:builder.query({query:params=>({url:"/laboratory/test-groups",params}),providesTags:["LabTestGroups"]}),
+  saveLabTestGroup:builder.mutation({query:({id,...body})=>({url:id?`/laboratory/test-groups/${id}`:"/laboratory/test-groups",method:id?"PATCH":"POST",body}),invalidatesTags:(_result,error)=>error?[]:["LabTestGroups","LabTests"]}),
+  deleteLabTestGroup:builder.mutation({query:id=>({url:`/laboratory/test-groups/${id}`,method:"DELETE"}),invalidatesTags:(_result,error)=>error?[]:["LabTestGroups","LabTests"]}),
+  saveLabTestCategory:builder.mutation({query:({id,...body})=>({url:id?`/laboratory/test-categories/${id}`:"/laboratory/test-categories",method:id?"PATCH":"POST",body}),invalidatesTags:(_result,error)=>error?[]:["LabTestCategories","LabTests"]}),
+  deleteLabTestCategory:builder.mutation({query:id=>({url:`/laboratory/test-categories/${id}`,method:"DELETE"}),invalidatesTags:(_result,error)=>error?[]:["LabTestCategories","LabTests"]}),
   labTests:builder.query({query:params=>({url:"/laboratory/tests",params}),providesTags:["LabTests"]}),
+  patientLabAppointments:builder.query({query:params=>({url:"/laboratory/patient-appointments",params}),providesTags:["Appointments","Patients"]}),
   saveLabTest:builder.mutation({query:({id,...body})=>({url:id?`/laboratory/tests/${id}`:"/laboratory/tests",method:id?"PATCH":"POST",body}),invalidatesTags:(_result,error)=>error?[]:["LabTests"]}),
   editLabOrder:builder.mutation({query:({id,...body})=>({url:`/laboratory/orders/${id}`,method:"PATCH",body}),invalidatesTags:(_r,error)=>error?[]:["Laboratory","Patients","Appointments","Billing"]}),
   labOrders:builder.query({query:params=>({url:"/laboratory/orders",params}),providesTags:["Laboratory"]}),
@@ -16,5 +23,5 @@ export const laboratoryApi=baseApi.injectEndpoints({endpoints:builder=>({
   labAction:builder.mutation({query:({id,action,...body})=>({url:`/laboratory/orders/${id}/${action}`,method:"POST",body}),invalidatesTags:refresh}),
   labDocument:builder.query({query:({id,sampleId,kind,itemIds})=>itemIds?({url:`/laboratory/orders/${id}/item-report`,params:{itemIds:itemIds.join(",")}}):`/laboratory/orders/${id}/${sampleId?`samples/${sampleId}/label`:kind==="order"?"order-slip":"report"}`,providesTags:["Laboratory"]}),
 })});
-export const {useRadiologyBookingsQuery,useUpdateRadiologyBookingStatusMutation,useCollectAllLabSamplesMutation,useEditLabOrderMutation,useSaveLabItemResultMutation,useLabTestsQuery,useSaveLabTestMutation,useLabOrdersQuery,useLabOrderQuery,useCreateLabOrderMutation,useLabSampleActionMutation,useSaveLabResultsMutation,useLabActionMutation,useLabDocumentQuery}=laboratoryApi;
+export const {usePatientLabAppointmentsQuery,useRadiologyBookingsQuery,useUpdateRadiologyBookingStatusMutation,useCollectAllLabSamplesMutation,useEditLabOrderMutation,useSaveLabItemResultMutation,useLabTestCategoriesQuery,useSaveLabTestCategoryMutation,useDeleteLabTestCategoryMutation,useLabTestGroupsQuery,useSaveLabTestGroupMutation,useDeleteLabTestGroupMutation,useLabTestsQuery,useSaveLabTestMutation,useLabOrdersQuery,useLabOrderQuery,useCreateLabOrderMutation,useLabSampleActionMutation,useSaveLabResultsMutation,useLabActionMutation,useLabDocumentQuery}=laboratoryApi;
 export const labQueryOptions={refetchOnMountOrArgChange:true};

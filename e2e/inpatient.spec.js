@@ -2,6 +2,7 @@ const {test,expect}=require("@playwright/test");
 const ids={user:"11111111-1111-4111-8111-111111111111",patient:"22222222-2222-4222-8222-222222222222",doctor:"33333333-3333-4333-8333-333333333333",ward:"44444444-4444-4444-8444-444444444444",room:"55555555-5555-4555-8555-555555555555",bed:"66666666-6666-4666-8666-666666666666",admission:"77777777-7777-4777-8777-777777777777",medication:"88888888-8888-4888-8888-888888888888"};
 const fullAccess=["inpatient.view","inpatient.admit","inpatient.manage","inpatient.discharge","patient.view","patient.create","billing.view","billing.create","billing.approve"];
 async function install(page,{grants=fullAccess,empty=false,discharged=false,duplicate=false}={}){
+ const extra={operations:[{id:ids.medication,name:"Appendectomy",revision:1}],assistants:[{id:ids.user,userId:ids.user,loginId:"N88001",name:"Nurse Sara"}]},assignments=[];
  const writes=[],setup={wards:empty?[]:[{id:ids.ward,name:"General Medicine",type:"General"}],rooms:empty?[]:[{id:ids.room,wardId:ids.ward,name:"Room 101"}],beds:empty?[]:[{id:ids.bed,name:"Bed A",roomId:ids.room,roomName:"Room 101",wardId:ids.ward,wardName:"General Medicine",wardType:"General",status:"available",revision:1,admissionId:discharged?null:ids.admission,patientName:discharged?null:"Ayesha Rahman",mrn:"000123"}],staff:[{id:ids.user,name:"Nurse Sara",isDoctor:false,canReceiveHandover:true},{id:ids.doctor,name:"Dr Farhan Ahmed",isDoctor:true,canReceiveHandover:false}]};
  const a={id:ids.admission,patientId:ids.patient,doctorId:ids.doctor,doctorName:"Dr Farhan Ahmed",patientName:"Ayesha Rahman",mrn:"000123",phone:"01700000000",bedId:discharged?null:ids.bed,bedName:"Bed A",wardName:"General Medicine",roomName:"Room 101",status:discharged?"discharged":"admitted",reason:"Inpatient observation and ongoing assessment",allergies:"No known drug allergies â€” verified with patient",emergencyContact:"Md Rahman Â· Husband Â· 01700000000",revision:1,admittedAt:new Date(Date.now()-86400000).toISOString(),dischargedAt:discharged?new Date().toISOString():null};
  let admitted=!empty;
@@ -13,6 +14,10 @@ async function install(page,{grants=fullAccess,empty=false,discharged=false,dupl
   if(req.method()!=="GET"){
    const body=req.postDataJSON();writes.push({path,body});
 
+   if(path==="/inpatient/operations"&&req.method()==="POST"){const row={id:ids.room,name:body.name,revision:1};extra.operations.push(row);return send(row,201);}
+   if(path.startsWith("/inpatient/operations/")){const index=extra.operations.findIndex(r=>r.id===path.split("/").pop());if(req.method()==="DELETE")extra.operations.splice(index,1);else extra.operations[index]={...extra.operations[index],name:body.name,revision:extra.operations[index].revision+1};return send(body);}
+   if(path==="/inpatient/assistants"){extra.assistants.push({id:ids.doctor,userId:ids.doctor,loginId:body.userId,name:"Dr Farhan Ahmed"});return send(extra.assistants.at(-1),201);}
+   if(path===`/inpatient/admissions/${ids.admission}/assistants`){assignments.splice(0,assignments.length,...body.assistants);a.revision++;return send({revision:a.revision});}
    if(path==="/inpatient/wards"){const w={...body,id:ids.ward};setup.wards.push(w);return send(w,201);}
    if(path==="/inpatient/rooms"){const r={...body,id:ids.room};setup.rooms.push(r);return send(r,201);}
    if(path==="/inpatient/beds"){const b={...body,id:ids.bed,wardId:ids.ward,wardName:setup.wards[0].name,roomName:setup.rooms[0].name,wardType:"General",status:"available",revision:1};setup.beds.push(b);return send(b,201);}
@@ -23,6 +28,9 @@ async function install(page,{grants=fullAccess,empty=false,discharged=false,dupl
    }
    return send(body,201);
   }
+  if(path==="/inpatient/options")return send(extra);
+  if(path===`/patients/${ids.patient}`)return send({patient:{id:ids.patient,firstName:"Ayesha",lastName:"Rahman",mrn:"000123",contactName:"Family contact",fatherName:"Stored father",revision:1,status:"active"},contacts:[]});
+  if(path===`/inpatient/admissions/${ids.admission}/assistants`)return send({admission:{...a,admissionNumber:"ADM-2026-000001",operationName:"Appendectomy"},assignments});
   if(path==="/patients")return send({items:[{id:ids.patient,firstName:"Ayesha",lastName:"Rahman",mrn:"000123",phone:"01700000000",status:"active"}],total:1});
   if(path==="/inpatient/setup")return send(setup);
   if(path==="/inpatient/admissions")return send({items:admitted?[a]:[],total:admitted?1:0,page:1,pageSize:20,summary:{active:admitted?1:0,unallocated:0,discharged:0}});
@@ -75,11 +83,27 @@ test("a walk-in patient can register and admit directly from the new page",async
  const {writes}=await install(page,{discharged:true});await page.goto("/inpatient/new");
  await expect(page.getByRole("dialog")).toHaveCount(0);await page.getByRole("button",{name:"New patient",exact:true}).click();
  await page.getByLabel("First name",{exact:true}).fill("Direct");await page.getByLabel("Last name",{exact:false}).fill("Admission");await page.getByLabel("Phone",{exact:false}).fill("01712345678");await page.getByLabel("Age (years)",{exact:false}).fill("40");await page.getByLabel("Sex",{exact:true}).selectOption("female");await page.getByLabel("Address",{exact:false}).fill("Dhaka");await page.getByLabel("Admitting doctor",{exact:true}).selectOption(ids.doctor);
- await page.getByRole("button",{name:"Register & admit patient",exact:true}).click();await expect(page.getByRole("heading",{name:"Patient admitted successfully"})).toBeVisible();
+ await page.getByLabel("Contact name",{exact:true}).fill("Contact person");await page.getByRole("button",{name:"Register & admit patient",exact:true}).click();await expect(page.getByRole("heading",{name:"Patient admitted successfully"})).toBeVisible();
  await expect(page.getByText("000124",{exact:true})).toBeVisible();await expect(page.getByRole("link",{name:"Add charges",exact:true})).toHaveAttribute("href",`/billing/ipd/services?admission=${ids.admission}&add=1`);
- const saved=writes.find(row=>row.path==="/inpatient/admissions");expect(saved.body.newPatient).toMatchObject({firstName:"Direct",lastName:"Admission",phone:"01712345678",ageYears:40,sex:"female"});expect(saved.body).not.toHaveProperty("patientId");expect(writes.every(row=>row.path==="/inpatient/admissions")).toBe(true);
+ const saved=writes.find(row=>row.path==="/inpatient/admissions");expect(saved.body.newPatient).toMatchObject({firstName:"Direct",lastName:"Admission",phone:"01712345678",ageYears:40,sex:"female"});expect(saved.body.patientDetails.contactName).toBe("Contact person");expect(saved.body).not.toHaveProperty("patientId");expect(writes.every(row=>row.path==="/inpatient/admissions")).toBe(true);
 });
 test("duplicate review can reuse the existing patient instead of creating another",async({page})=>{
- const {writes}=await install(page,{duplicate:true,discharged:true});await page.goto("/inpatient/new");await page.getByRole("button",{name:"New patient",exact:true}).click();await page.getByLabel("First name",{exact:true}).fill("Ayesha");await page.getByLabel("Phone",{exact:false}).fill("01700000000");await page.getByLabel("Admitting doctor",{exact:true}).selectOption(ids.doctor);await page.getByRole("button",{name:"Register & admit patient",exact:true}).click();
+ const {writes}=await install(page,{duplicate:true,discharged:true});await page.goto("/inpatient/new");await page.getByRole("button",{name:"New patient",exact:true}).click();await page.getByLabel("First name",{exact:true}).fill("Ayesha");await page.getByLabel("Phone",{exact:false}).fill("01700000000");await page.getByLabel("Admitting doctor",{exact:true}).selectOption(ids.doctor);await page.getByLabel("Contact name",{exact:true}).fill("Contact person");await page.getByRole("button",{name:"Register & admit patient",exact:true}).click();
  await expect(page.getByRole("heading",{name:"Review matching patients"})).toBeVisible();await page.getByRole("button",{name:"Use existing patient",exact:true}).click();await page.getByRole("button",{name:"Admit patient",exact:true}).click();await expect(page.getByRole("heading",{name:"Patient admitted successfully"})).toBeVisible();expect(writes.at(-1).body.patientId).toBe(ids.patient);expect(writes.at(-1).body).not.toHaveProperty("newPatient");
+});
+
+test("operation names can be created, edited and deleted",async({page})=>{
+ await install(page);await page.goto("/inpatient/operations");
+ await page.getByLabel("Operation name",{exact:true}).fill("Hernia Repair");await page.getByRole("button",{name:"Add operation",exact:true}).click();
+ let row=page.getByRole("row").filter({hasText:"Hernia Repair"});await expect(row).toBeVisible();await row.getByRole("button",{name:"Edit",exact:true}).click();await page.getByLabel("Operation name",{exact:true}).fill("Hydrocele Operation");await page.getByRole("button",{name:"Save changes",exact:true}).click();
+ row=page.getByRole("row").filter({hasText:"Hydrocele Operation"});await row.getByRole("button",{name:"Delete",exact:true}).click();await expect(row).toHaveCount(0);
+});
+test("hospital users become assistants and can be assigned after admission",async({page})=>{
+ const {writes}=await install(page);await page.goto("/inpatient/assistants");await page.getByLabel("User ID",{exact:true}).fill("D88001");await page.getByRole("button",{name:"Add assistant",exact:true}).click();await expect(page.getByRole("cell",{name:"D88001",exact:true})).toBeVisible();
+ await page.goto(`/inpatient/admissions/${ids.admission}/assistants`);await page.getByLabel("Assistant 1st",{exact:true}).selectOption(ids.user);await page.getByLabel("Assistant 2nd",{exact:true}).selectOption(ids.doctor);await page.getByRole("button",{name:"Save assistants",exact:true}).click();await expect(page.getByLabel("Assistant 1st",{exact:true})).toHaveValue(ids.user);await expect.poll(()=>writes.at(-1).body.assistants?.length).toBe(2);await page.reload();await expect(page.getByLabel("Assistant 1st",{exact:true})).toHaveValue(ids.user);
+});
+test("existing patient details fill automatically and missing data, operation and assistants save together",async({page})=>{
+ const {writes}=await install(page,{discharged:true});await page.goto("/inpatient/new");await page.getByLabel("Find registered patient",{exact:true}).fill("Ayesha");await page.getByRole("button",{name:/Ayesha Rahman/}).click();await expect(page.getByLabel("Contact name",{exact:true})).toHaveValue("Family contact");await expect(page.getByLabel("Father name",{exact:false})).toHaveAttribute("readonly","");
+ await page.getByLabel("Mother name",{exact:false}).fill("Mother name");await page.getByLabel("Profession",{exact:false}).fill("Teacher");await page.getByRole("combobox",{name:"Operation name(optional)",exact:true}).selectOption(ids.medication);await page.getByLabel("Assistant 1st",{exact:true}).selectOption(ids.user);await page.getByLabel("Admitting doctor",{exact:true}).selectOption(ids.doctor);await page.getByRole("button",{name:"Admit patient",exact:true}).click();await expect(page.getByRole("heading",{name:"Patient admitted successfully"})).toBeVisible();
+ expect(writes.at(-1).body).toMatchObject({operationId:ids.medication,patientDetails:{contactName:"Family contact",fatherName:"Stored father",motherName:"Mother name",occupation:"Teacher"},assistants:[{position:1,assistantId:ids.user}]});
 });

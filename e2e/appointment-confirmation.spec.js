@@ -6,7 +6,7 @@ test("All confirms appointments while cancellation and refunds live in dedicated
   const rows = ["First Booking", "Second Booking"].map((patientName, index) => ({
     id: `${index + 1}5555555-5555-4555-8555-555555555555`, patientName, mrn: `00000${index + 1}`,
     doctorName: "Dr Test", doctorId: "44444444-4444-4444-8444-444444444444", date,
-    amount: "500.00", status: "pending", serialNumber: null, revision: 1,
+    amount: "500.00", status: "pending", paymentStatus: "unpaid", paymentNote: null, serialNumber: null, revision: 1,
   }));
   let serial = 0;
   await page.route("**/api/v1/**", async route => {
@@ -21,6 +21,7 @@ test("All confirms appointments while cancellation and refunds live in dedicated
       expect(row).toBeTruthy();
       expect(request.postDataJSON().expectedRevision).toBe(row.revision);
       Object.assign(row, { status: "booked", serialNumber: ++serial, revision: row.revision + 1, checkedInAt: new Date().toISOString() });
+      row.paymentStatus = "paid";
       return send(row);
     }
     if (path === "/appointments") {
@@ -53,6 +54,7 @@ test("All confirms appointments while cancellation and refunds live in dedicated
   await first.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(first.getByRole("cell").first()).toHaveText("2");
   await expect(first.getByText("Estimated", { exact: true })).toHaveCount(0);
+  await expect(first.getByText("Paid", { exact: true })).toBeVisible();
   await expect(totals.getByText("1000.00", { exact: true })).toBeVisible();
   expect(requests).toEqual(rows.slice().reverse().map(row => `/appointments/${row.id}/confirm`));
   await expect(page.getByRole("button",{name:"Refund",exact:true})).toHaveCount(0);

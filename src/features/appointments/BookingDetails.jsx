@@ -18,11 +18,11 @@ export function BookingDetails({ row, age, onClose }) {
     ...(row.collectedAmount!=null?[["Net payment received",Number(row.collectedAmount).toFixed(2)],["Collection flow",row.collectionMode==="ledger"?"Billing payment collection":"Appointment confirmation"]]:[]),
     ["Reference By", row.referenceName], ["Reference ID", row.referenceCode],
     ["Status", label(row.status)], ["Created By", row.createdByName],
+    ["Payment status", label(row.paymentStatus)], ["Payment note / reason", row.paymentNote],
     ["Time & date", stamp(row.createdAt)],
     ["Refund amount",row.refundAmount == null ? "-" : Number(row.refundAmount).toFixed(2)],
     ["Refunded",row.refundedAt && stamp(row.refundedAt)], ["Refund reason",row.refundReason],
     ["Confirmed", row.checkedInAt && stamp(row.checkedInAt)],
-    ["Consultation started", row.startedAt && stamp(row.startedAt)],
     ["Completed", row.completedAt && stamp(row.completedAt)],
     ["Reason", row.reason], ["Cancellation reason", row.cancellationReason],
   ];

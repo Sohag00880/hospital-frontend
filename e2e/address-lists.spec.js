@@ -8,10 +8,10 @@ test('patient and appointment lists show a single comma-separated address',async
   if(path==='/branding/appearance')return send({displayName:'Hospital'});
   if(path==='/patients')return send({items:[{id,firstName:'Address',lastName:'Patient',mrn:'000001',phone:'01712345678',sex:'female',status:'active',address}],total:1,page:1,pageSize:20});
   if(['/appointments/doctors','/appointments/booking-doctors'].includes(path))return send([{id,fullName:'Dr Test',count:1}]);
-  if(['/appointments/booking-users','/appointments/booking-references'].includes(path))return send([{id,fullName:'Reception',name:'Referral',code:'REF000001',count:1}]);
+  if(['/appointments/booking-users','/appointments/booking-references'].includes(path))return send([{id,fullName:'Reception',name:'Referral',code:'001',count:1}]);
   if(path==='/appointments/schedules')return send([]);
   const row={id,doctorId:id,date,patientName:'Address Patient',mrn:'000001',phone:'01712345678',status:'booked',address,amount:'500.00',visitType:'new',revision:1};
-  if(path==='/appointments/queue')return send([row]);
+  
   if(['/appointments','/appointments/opd'].includes(path))return send({items:[row],total:1,page:1,pageSize:20,counts:{booked:1},amounts:{booked:{amount:'500.00'}}});
   return send(null);
  });

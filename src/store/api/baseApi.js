@@ -49,7 +49,7 @@ export const baseApi = createApi({
   tagTypes: [
     "Billing",
     "Inpatient",
-    "Laboratory", "LabTests",
+    "Laboratory", "LabTests", "LabTestCategories", "LabTestGroups",
     "References",
     "Doctors", "DoctorDepartments",
     "Appointments", "DoctorSchedules",

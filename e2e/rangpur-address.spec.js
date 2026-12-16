@@ -1,0 +1,51 @@
+const {test,expect}=require("@playwright/test");
+const catalog=require("../../hospital-backend/data/bangladesh/rangpur.json");
+const doctorId="44444444-4444-4444-8444-444444444444";
+
+test("booking offers only Rangpur districts with cascading local upazilas and unions",async({page})=>{
+ const writes=[],errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.setViewportSize({width:390,height:844});
+ await page.route("**/api/v1/**",async route=>{
+  const request=route.request(),url=new URL(request.url()),path=url.pathname.replace(/^.*\/api\/v1/,"");
+  const send=data=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({success:true,data})});
+  if(path.startsWith("/auth/"))return send({user:{id:doctorId,tenantId:doctorId,fullName:"Reception"},accessToken:"fixture",permissions:["appointment.view","appointment.create","patient.view"],roles:["staff"],isPlatformAdmin:false});
+  if(path==="/branding/appearance")return send({displayName:"Hospital"});
+  if(path==="/references/booking")return send({items:[],defaultReference:null});
+  if(path==="/appointments/doctors")return send([{id:doctorId,fullName:"Dr Test",newVisitFee:"500.00",followUpFee:"300.00"}]);
+  if(path==="/appointments/reception/lookup")return send([]);
+  if(path==="/locations/districts")return send(catalog.districts);
+  if(path==="/locations/upazilas")return send(catalog.upazilas.filter(r=>r.parentId===url.searchParams.get("districtId")));
+  if(path==="/locations/unions")return send(catalog.unions.filter(r=>r.parentId===url.searchParams.get("upazilaId")));
+  if(path==="/appointments/reception"){writes.push(request.postDataJSON());return send({id:doctorId,estimatedSerialNumber:1});}
+  return send(null);
+ });
+ await page.goto("/appointments/book");
+ await page.getByLabel("Doctor name",{exact:true}).selectOption(doctorId);
+ await page.getByLabel("Phone number",{exact:true}).fill("01712345678");
+ await page.getByLabel("Patient name",{exact:true}).fill("Rangpur patient");
+ await page.getByLabel("Age (years)",{exact:true}).fill("30");
+ await page.getByLabel("Gender",{exact:true}).selectOption("female");
+ const district=page.getByRole("combobox",{name:/^District/}),upazila=page.getByRole("combobox",{name:/^Upazila/}),union=page.getByRole("combobox",{name:/^Union/});
+ await district.click();
+ await expect(page.getByRole("listbox",{name:"District options"}).getByRole("option")).toHaveCount(8);
+ await expect(page.getByRole("option",{name:/Pabna|Dhaka/})).toHaveCount(0);
+ await page.getByRole("searchbox",{name:"Search district"}).fill("রংপুর");
+ await page.getByRole("option",{name:/Rangpur/}).click();
+ await upazila.click();await expect(page.getByRole("listbox",{name:"Upazila options"}).getByRole("option")).toHaveCount(8);
+ await page.getByRole("searchbox",{name:"Search upazila"}).fill("Rangpur Sadar");
+ await page.getByRole("option",{name:/Rangpur Sadar/}).click();
+ await union.click();await page.getByRole("searchbox",{name:"Search union"}).fill("মমিনপুর");
+ await page.getByRole("option",{name:/Mominpur/}).click();
+ await expect(page.getByRole("button",{name:"Book appointment",exact:true})).toBeEnabled();
+ await district.click();await page.getByRole("searchbox",{name:"Search district"}).fill("Dinajpur");await page.getByRole("option",{name:/Dinajpur/}).click();
+ await expect(upazila).toHaveText(/Select upazila/);await expect(union).toBeDisabled();
+ await expect(page.getByRole("button",{name:"Book appointment",exact:true})).toBeDisabled();
+ await district.click();await page.getByRole("searchbox",{name:"Search district"}).fill("Rangpur");await page.getByRole("option",{name:/Rangpur/}).click();
+ await upazila.click();await page.getByRole("searchbox",{name:"Search upazila"}).fill("Rangpur Sadar");await page.getByRole("option",{name:/Rangpur Sadar/}).click();
+ await union.click();await page.getByRole("searchbox",{name:"Search union"}).fill("Mominpur");await page.getByRole("searchbox",{name:"Search union"}).press("Enter");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ await page.getByRole("button",{name:"Book appointment",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Appointment booked",exact:true})).toBeVisible();
+ expect(writes[0].address).toEqual({districtId:"59",upazilaId:"440",unionId:"4034",village:""});
+ expect(errors).toEqual([]);
+});

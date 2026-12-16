@@ -15,6 +15,7 @@ function useAccess(){const permissions=useAppSelector(s=>s.auth.permissions);ret
 function useSearch(){const [search,setSearch]=useState(""),[debounced,setDebounced]=useState("");useEffect(()=>{const timer=setTimeout(()=>setDebounced(search),300);return()=>clearTimeout(timer);},[search]);return {search,setSearch,debounced};}
 const patientColumn={key:"patient",header:"Patient",accessor:row=><div><p className="font-medium">{row.patientName}</p><p className="text-xs text-muted-foreground">{row.mrn}</p></div>};
 const statusColumn={key:"status",header:"Status",accessor:row=><span className="capitalize">{row.status.replaceAll("_"," ")}</span>};
+const doctorPaymentTimestamp=value=>value?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Dhaka",day:"2-digit",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true}).format(new Date(value)):"-";
 
 export function BillingWorkspace({kind="opd"}){
   const {allowed}=useAccess(),{search,setSearch,debounced}=useSearch();
@@ -37,10 +38,10 @@ export function BillingWorkspace({kind="opd"}){
   </div>;
 }
 
-function LaboratoryTable({data,busy,canCollect,onDialog,onPrintPermission,pendingPrint,permissionBusy,emptyTitle="No laboratory bills"}){
+function LaboratoryTable({data,busy,canCollect,onDialog,onPrintPermission,pendingPrint,permissionBusy,emptyTitle="No laboratory bills",showTests=true}){
   return <DataTable rows={data?.items || []} loading={busy} rowKey={r=>r.id} emptyTitle={emptyTitle} columns={[
     {key:"order",header:"Order",accessor:r=><div><p className="font-medium">{r.orderNumber}</p><p className="whitespace-nowrap text-xs text-muted-foreground">{timestamp(r.createdAt)}</p></div>},patientColumn,
-    {key:"tests",header:"Tests",accessor:r=><ul className="min-w-40 space-y-1">{r.tests.map((test,index)=><li key={index} className="text-xs">{test.name} <span className="font-medium">({money(test.amount)})</span></li>)}</ul>},
+    ...(showTests?[{key:"tests",header:"Tests",accessor:r=><ul className="min-w-40 space-y-1">{r.tests.map((test,index)=><li key={index} className="text-xs">{test.name} <span className="font-medium">({money(test.amount)})</span></li>)}</ul>}]:[]),
     {key:"amount",header:"Bill",align:"right",accessor:r=>money(r.amount)},{key:"discount",header:"Discount",align:"right",accessor:r=><span className="text-emerald-700">{money(r.discount)}</span>},{key:"refund",header:"Refunded",align:"right",accessor:r=>money(r.refunded)},{key:"paid",header:"Paid",align:"right",accessor:r=>money(r.paid)},
     {key:"due",header:"Due",align:"right",accessor:r=><b className={Number(r.due)>0?"text-amber-700":"text-emerald-700"}>{money(r.due)}</b>},
     ...(onPrintPermission?[{key:"printPermission",header:"Print with due",accessor:r=><label className="inline-flex items-center gap-2 whitespace-nowrap text-xs"><input type="checkbox" aria-label={`Allow report printing with due for ${r.orderNumber}`} className="h-4 w-4 cursor-pointer accent-primary disabled:cursor-not-allowed" checked={pendingPrint?.orderId===r.id?pendingPrint.checked:!!r.allowPrintWithDue} disabled={!canCollect||busy||permissionBusy||!!pendingPrint} onChange={event=>onPrintPermission(r,event.target.checked)}/><span>Allow</span></label>}]:[]),
@@ -86,7 +87,7 @@ export function PatientDueWorkspace(){
     <BillingError error={invalid?"Select a valid date range. From date must be before or equal to To date.":showResults?query.error:null}/>{notice&&<p role="status" className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
     {showResults&&!invalid&&(data || query.isFetching)&&<>
       <BillingError error={permissionState.error}/>
-      <LaboratoryTable data={data} busy={query.isFetching} canCollect={canCollect} onDialog={setDialog} onPrintPermission={changePrintPermission} pendingPrint={pendingPrint} permissionBusy={permissionState.isLoading} emptyTitle="No outstanding dues for this period"/><Pagination data={data} page={page} setPage={setPage} busy={query.isFetching}/>
+      <LaboratoryTable data={data} busy={query.isFetching} canCollect={canCollect} onDialog={setDialog} onPrintPermission={changePrintPermission} pendingPrint={pendingPrint} permissionBusy={permissionState.isLoading} emptyTitle="No outstanding dues for this period" showTests={false}/><Pagination data={data} page={page} setPage={setPage} busy={query.isFetching}/>
     </>}
     {dialog?.type==="pay"&&<PaymentForm kind="laboratory" account={dialog.account} onClose={()=>setDialog(null)} onSaved={result=>{setDialog(null);setNotice(result.discount?"Payment recorded and remaining amount discounted. Bill settled.":"Lab payment recorded. Patient due updated.");}}/>}
     {dialog?.type==="history"&&<LabHistory account={dialog.account} onClose={()=>setDialog(null)}/>}
@@ -94,19 +95,19 @@ export function PatientDueWorkspace(){
 }
 
 export function DoctorBillingWorkspace(){
-  const {allowed,canPay}=useAccess(),{search,setSearch,debounced}=useSearch(),[page,setPage]=useState(1),[dialog,setDialog]=useState(null),[notice,setNotice]=useState("");
-  const query=useBillingReportQuery({kind:"doctors",search:debounced,page},{...queryOptions,skip:!allowed}),data=query.currentData?.data;
-  useEffect(()=>setPage(1),[debounced]);
+  const {allowed,canPay}=useAccess(),{search,setSearch,debounced}=useSearch(),[date,setDate]=useState(()=>bangladeshDate()),[page,setPage]=useState(1),[dialog,setDialog]=useState(null),[notice,setNotice]=useState("");
+  const query=useBillingReportQuery({kind:"doctors",search:debounced,date,page},{...queryOptions,skip:!allowed}),data=query.currentData?.data;
+  useEffect(()=>setPage(1),[debounced,date]);
   if(!allowed)return <BillingError error="You do not have permission to view Billing."/>;
-  return <div className="space-y-5"><PageHeader title="Doctor Billing" description="Doctors receive the full OPD fee for completed visits. Refunded visits are excluded. Balances and payments cover all dates."/>
+  return <div className="space-y-5"><PageHeader title="Doctor Billing"/>
     <Summary values={[["Total Earned",data?.summary.earned],["Paid to Doctors",data?.summary.paid],["Payable",data?.summary.payable],["Recovery after Refund",data?.summary.recovery]]}/>
-    <Card><Field label="Search doctor" value={search} placeholder="Doctor name or ID" onChange={e=>setSearch(e.target.value)}/></Card><BillingError error={query.error}/>
+    <Card className="flex flex-wrap items-end gap-4"><div className="min-w-56 flex-1"><Field label="Search doctor" value={search} placeholder="Doctor name or ID" onChange={e=>setSearch(e.target.value)}/></div><div className="w-full sm:w-56"><Field label="Appointment date" type="date" className="[&::-webkit-calendar-picker-indicator]:brightness-0 [&::-webkit-calendar-picker-indicator]:invert" value={date} onChange={e=>{setDate(e.target.value);setPage(1);}}/></div></Card><BillingError error={query.error}/>
     {notice&&<p role="status" className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-    <DataTable rows={data?.items || []} loading={query.isFetching} rowKey={r=>r.id} emptyTitle="No doctor accounts" columns={[
+    <DataTable rows={data?.items || []} loading={query.isFetching} rowKey={r=>r.id} emptyTitle="No doctors had appointments on this date" columns={[
       {key:"doctor",header:"Doctor",accessor:r=><div><p className="font-medium">{r.doctorName}</p><p className="text-xs text-muted-foreground">{r.doctorCode}</p></div>},
-      {key:"visits",header:"Completed visits",accessor:r=>r.visits},{key:"collection",header:"OPD Collection",align:"right",accessor:r=>money(r.collected)},{key:"refund",header:"Refunded",align:"right",accessor:r=>money(r.refunded)},
+      {key:"visits",header:"Confirmed visits",accessor:r=>r.visits},
       {key:"earned",header:"Earned",align:"right",accessor:r=>money(r.earned)},{key:"refund",header:"Refunded",align:"right",accessor:r=>money(r.refunded)},{key:"paid",header:"Paid",align:"right",accessor:r=>money(r.paid)},
-      {key:"balance",header:"Balance",align:"right",accessor:r=><div><b>{money(r.balance)}</b>{Number(r.balance)<0&&<p className="text-xs text-destructive">Recover from doctor</p>}</div>},
+      {key:"balance",header:"Balance",align:"right",accessor:r=><div><b className={Number(r.balance)<0?"text-destructive":"text-amber-700"}>{money(r.balance)}</b>{Number(r.balance)<0&&<p className="text-xs text-destructive">Recover from doctor</p>}</div>},
       {key:"actions",header:"Actions",accessor:r=><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>setDialog({type:"statement",account:r})}>View account</Button>{canPay&&Number(r.balance)>0&&<Button size="sm" onClick={()=>setDialog({type:"pay",account:r})}>Pay bill</Button>}</div>},
     ]}/><Pagination data={data} page={page} setPage={setPage} busy={query.isFetching}/>
     {dialog?.type==="pay"&&<PaymentForm kind="doctors" account={dialog.account} onClose={()=>setDialog(null)} onSaved={()=>{setDialog(null);setNotice("Doctor payment recorded.");}}/>}
@@ -118,7 +119,7 @@ function DoctorStatement({account,onClose}){
   if(paymentId)return <DoctorReceipt doctorId={account.id} paymentId={paymentId} onClose={()=>setPaymentId(null)}/>;
   return <Modal open title={`Payment history ? ${account.doctorName}`} size="lg" onClose={onClose}><div className="max-h-[76vh] space-y-4 overflow-y-auto"><Summary values={[["Earned",data?.doctor.earned],["Paid",data?.doctor.paid],["Balance",data?.doctor.balance]]}/>
     <h3 className="text-sm font-semibold">Payment history</h3>
-    <BillingError error={query.error}/><DataTable rows={data?.items || []} loading={query.isFetching} rowKey={r=>r.id} emptyTitle="No payments recorded" columns={[...paymentColumns,
+    <BillingError error={query.error}/><DataTable rows={data?.items || []} loading={query.isFetching} rowKey={r=>r.id} emptyTitle="No payments recorded" columns={[...paymentColumns.map(column=>column.key==="date"?{...column,accessor:row=>doctorPaymentTimestamp(row.createdAt)}:column),
       {key:"receipt",header:"Receipt",accessor:r=><Button size="sm" variant="outline" onClick={()=>setPaymentId(r.id)}>Print receipt</Button>},
     ]}/><Pagination data={data} page={page} setPage={setPage} busy={query.isFetching}/></div></Modal>;
 }

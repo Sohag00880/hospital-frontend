@@ -7,7 +7,7 @@ test("By Reference shows test-only PC Bill and hospital share",async({page})=>{
   const send=data=>route.fulfill({contentType:"application/json",body:JSON.stringify({success:true,data})});
   if(path.startsWith("/auth/"))return send({user:{id:doctor,tenantId:ref,fullName:"Accountant"},accessToken:"fixture",permissions:["appointment.view","billing.view"],roles:["staff"],isPlatformAdmin:false});
   if(path==="/branding/appearance")return send({displayName:"Hospital"});
-  if(path==="/appointments/booking-references")return send([{id:ref,name:"Referral Person",code:"REF000001",count:2}]);
+  if(path==="/appointments/booking-references")return send([{id:ref,name:"Referral Person",code:"001",count:2}]);
   if(path==="/appointments/booking-doctors")return send([{id:doctor,fullName:"Dr Test",count:2}]);
   if(path==="/appointments"){const items=[{id:ref,patientName:"Test Patient",mrn:"000001",doctorName:"Dr Test",status:"completed",amount:"500.00",visitType:"new",referenceName:"Referral Person",pcBill:pc},{id:doctor,patientName:"No Test Patient",mrn:"000002",doctorName:"Dr Test",status:"pending",amount:"500.00",visitType:"new",referenceName:"Referral Person",pcBill:null}];return send({items:url.searchParams.get("patientFilter")==="test_orders"?items.slice(0,1):items,total:url.searchParams.get("patientFilter")==="test_orders"?1:2,page:1,pageSize:20,amounts:{completed:{amount:"500.00"}},pcSummary:pc});}
   return send(null);

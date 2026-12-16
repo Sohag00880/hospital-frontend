@@ -10,13 +10,13 @@ async function install(page,{failUnion=false,canBook=true,doctorDates,lookupPati
   if(path==='/branding/appearance')return send({displayName:"Hospital"});
   if(path==='/references/booking')return send({items:[],defaultReference:null});
   if(path==='/appointments/doctors')return send(doctorDates?doctorDates[url.searchParams.get('date')] || []:[{id:doctorId,fullName:"Dr Test",newVisitFee:"500.00",followUpFee:"300.00"}]);
-  if(path==='/appointments/schedules'||path==='/appointments/queue')return send([]);
+  if(path==='/appointments/schedules')return send([]);
   if(path==='/appointments')return send({items:[],total:0,page:1,pageSize:20,counts:{},amounts:{}});
   if(path==='/appointments/reception/lookup')return send(lookupPatients);
   if(path==='/appointments/reception'){writes.push(req.postDataJSON());return send({id:doctorId,date:writes.at(-1).date,estimatedSerialNumber:1});}
-  if(path==='/locations/districts')return send([{id:"13",name:"Pabna",bnName:"পাবনা"},{id:"47",name:"Dhaka",bnName:"ঢাকা"}]);
-  if(path==='/locations/upazilas')return send(url.searchParams.get('districtId')==='13'?[{id:"85",parentId:"13",name:"Pabna Sadar",bnName:"পাবনা সদর"}]:[{id:"100",parentId:"47",name:"Dhamrai",bnName:"ধামরাই"}]);
-  if(path==='/locations/unions'){unionCalls++;if(failUnion&&unionCalls===1)return send(null,503);return send([{id:"756",parentId:"85",name:"Dogachi",bnName:"দোগাছি"}]);}
+  if(path==='/locations/districts')return send([{id:"13",name:"Pabna",bnName:"à¦ªà¦¾à¦¬à¦¨à¦¾"},{id:"47",name:"Dhaka",bnName:"à¦¢à¦¾à¦•à¦¾"}]);
+  if(path==='/locations/upazilas')return send(url.searchParams.get('districtId')==='13'?[{id:"85",parentId:"13",name:"Pabna Sadar",bnName:"à¦ªà¦¾à¦¬à¦¨à¦¾ à¦¸à¦¦à¦°"}]:[{id:"100",parentId:"47",name:"Dhamrai",bnName:"à¦§à¦¾à¦®à¦°à¦¾à¦‡"}]);
+  if(path==='/locations/unions'){unionCalls++;if(failUnion&&unionCalls===1)return send(null,503);return send([{id:"756",parentId:"85",name:"Dogachi",bnName:"à¦¦à§‹à¦—à¦¾à¦›à¦¿"}]);}
   return send(null);
  });return {writes,requests};
 }
@@ -31,13 +31,49 @@ test('booking opens a page and saves searchable cascading address with optional 
  const {writes,requests}=await install(page);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/appointments');await page.getByRole('button',{name:'Book appointment',exact:true}).click();await expect(page).toHaveURL(/\/appointments\/book/,{timeout:30000});await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Book a Appointment',exact:true})).toBeVisible();
  await fillPatient(page);await expect(page.getByRole('button',{name:'Book appointment',exact:true})).toBeDisabled();await expect(page.getByRole('combobox',{name:/^Upazila/})).toBeDisabled();
- await choose(page,'District','পাবনা',/Pabna — পাবনা/);await choose(page,'Upazila','Sadar',/Pabna Sadar/);await choose(page,'Union','দোগাছি',/Dogachi/);
+ await choose(page,'District','à¦ªà¦¾à¦¬à¦¨à¦¾',/Pabna â€” à¦ªà¦¾à¦¬à¦¨à¦¾/);await choose(page,'Upazila','Sadar',/Pabna Sadar/);await choose(page,'Union','à¦¦à§‹à¦—à¦¾à¦›à¦¿',/Dogachi/);
  await expect(page.getByRole('button',{name:'Book appointment',exact:true})).toBeEnabled();
  await choose(page,'District','Dhaka',/Dhaka/);await expect(page.getByRole('combobox',{name:/^Upazila/})).toHaveText(/Select upazila/);await expect(page.getByRole('combobox',{name:/^Union/})).toBeDisabled();await expect(page.getByRole('button',{name:'Book appointment',exact:true})).toBeDisabled();
- await choose(page,'District','Pabna',/Pabna/);await choose(page,'Upazila','পাবনা',/Pabna Sadar/);await choose(page,'Union','Dogachi',/Dogachi/);
+ await choose(page,'District','Pabna',/Pabna/);await choose(page,'Upazila','à¦ªà¦¾à¦¬à¦¨à¦¾',/Pabna Sadar/);await choose(page,'Union','Dogachi',/Dogachi/);
  expect(requests.filter(r=>r.path==='/locations/districts')).toHaveLength(1);expect(requests.filter(r=>r.path==='/locations/upazilas'&&r.params.districtId==='13')).toHaveLength(1);
  const axe=await new AxeBuilder({page}).analyze();expect(axe.violations).toEqual([]);
  await page.getByRole('button',{name:'Book appointment',exact:true}).click();await expect(page.getByRole('heading',{name:'Appointment booked',exact:true})).toBeVisible();expect(writes[0].address).toEqual({districtId:'13',upazilaId:'85',unionId:'756',village:''});expect(errors).toEqual([]);
+});
+
+test('Bangladesh mobile validation blocks wrong numbers and accepts country code and Bangla digits',async({page})=>{
+ const {writes,requests}=await install(page);
+ await page.goto('/appointments/book');
+ await page.getByLabel('Doctor name',{exact:true}).selectOption(doctorId);
+ const phone=page.getByLabel('Phone number',{exact:true});
+ const submit=page.getByRole('button',{name:'Book appointment',exact:true});
+ for(const value of ['1234567','0171234567','017123456789','01212345678','+919876543210','01712abc678']){
+  await phone.fill(value);await phone.blur();
+  await expect(phone).toHaveAttribute('aria-invalid','true');
+  await expect(page.getByRole('alert').filter({hasText:'Enter a valid Bangladeshi mobile number'})).toBeVisible();
+  await expect(submit).toBeDisabled();
+ }
+ expect(requests.filter(r=>r.path==='/appointments/reception/lookup')).toHaveLength(0);
+ expect(writes).toHaveLength(0);
+ await phone.fill('+8801712345678');
+ await expect(phone).toHaveAttribute('aria-invalid','false');
+ await expect(page.getByLabel('Patient name',{exact:true})).toBeVisible();
+ await phone.fill('à§¦à§§à§­à§§à§¨à§©à§ªà§«à§¬à§­à§®');
+ await expect(page.getByLabel('Patient name',{exact:true})).toBeVisible();
+ await page.getByLabel('Patient name',{exact:true}).fill('Valid phone patient');
+ await page.getByLabel('Age (years)',{exact:true}).fill('30');
+ await page.getByLabel('Gender',{exact:true}).selectOption('female');
+ await choose(page,'District','Pabna',/Pabna/);await choose(page,'Upazila','Sadar',/Pabna Sadar/);await choose(page,'Union','Dogachi',/Dogachi/);
+ await expect(submit).toBeEnabled();
+ // A valid completed form must become unbookable as soon as its phone changes.
+ await phone.fill('0171234567');await phone.blur();await expect(submit).toBeDisabled();
+ expect(writes).toHaveLength(0);
+ await phone.fill('à§¦à§§à§­à§§à§¨à§©à§ªà§«à§¬à§­à§®');
+ await page.getByLabel('Patient name',{exact:true}).fill('Valid phone patient');
+ await page.getByLabel('Age (years)',{exact:true}).fill('30');
+ await page.getByLabel('Gender',{exact:true}).selectOption('female');
+ await choose(page,'District','Pabna',/Pabna/);await choose(page,'Upazila','Sadar',/Pabna Sadar/);await choose(page,'Union','Dogachi',/Dogachi/);
+ await submit.click();await expect(page.getByRole('heading',{name:'Appointment booked',exact:true})).toBeVisible();
+ expect(writes).toHaveLength(1);expect(writes[0].phone).toBe('01712345678');
 });
 test('address options retry failures and support keyboard selection on mobile',async({page})=>{
  await page.setViewportSize({width:390,height:844});const {writes}=await install(page,{failUnion:true});await page.goto('/appointments/book');await fillPatient(page);
@@ -50,7 +86,7 @@ test('direct booking page enforces permissions and the submenu links to a page',
 });
 test('doctor options follow only the selected date and reset the previous selection',async({page})=>{
  const secondId="55555555-5555-4555-8555-555555555555",{requests}=await install(page,{doctorDates:{"2027-03-10":[{id:doctorId,fullName:"Dr Wednesday"}],"2027-03-11":[{id:secondId,fullName:"Dr Thursday"}]}});
- await page.goto('/appointments/book?date=2027-03-10');const date=page.getByLabel('Appointment date (Bangladesh time)',{exact:true}),doctor=page.getByLabel('Doctor name',{exact:true});
+ await page.goto('/appointments/book?date=2027-03-10');const date=page.getByLabel('Appointment date',{exact:true}),doctor=page.getByLabel('Doctor name',{exact:true});
  await expect(doctor.locator('option')).toHaveText(['Choose available doctor','Dr Wednesday']);await doctor.selectOption(doctorId);
  await date.fill('2027-03-11');await expect(doctor).toHaveValue('');await expect(doctor.locator('option')).toHaveText(['Choose available doctor','Dr Thursday']);
  await date.fill('2027-03-12');await expect(doctor.locator('option')).toHaveText(['Choose available doctor']);await expect(page.getByText('No doctors are available on this date. Choose another date.')).toBeVisible();

@@ -37,7 +37,7 @@ test("read-only patient profile exposes no edit, merge or timeline write control
 test("appointment calendar filters the directory and can be cleared", async ({ page }) => {
   const paths = await session(page, ["patient.view"]);
   await page.goto("/patients");
-  const calendar = page.getByLabel("Appointment date (Bangladesh time)", { exact: true });
+  const calendar = page.getByLabel("Appointment date", { exact: true });
   await expect(calendar).toHaveAttribute("type", "date");
   const today = await page.evaluate(() => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka"}).format(new Date()));
   await expect(calendar).toHaveValue(today);

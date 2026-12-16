@@ -27,14 +27,13 @@ import { useGetAppearanceQuery } from "@/features/branding/brandingApi";
 
 const tenantNav = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Doctors", href: "/doctors", icon: Stethoscope, permission:"doctor.view" },
   { label: "Patients", href: "/patients", icon: Users, permission: "patient.view" },
-  { label: "Appointments", href: "/appointments", icon: CalendarDays, permission: "appointment.view", children: [{label:"All Appointments",href:"/appointments"},{label:"Appointments History",href:"/appointments/history",permission:"patient.view"},{label:"Book a Appointment",href:"/appointments/book",permission:"appointment.create"},{label:"Reschedule & Cancellation",href:"/appointments/manage",permission:"appointment.update"},{label:"By Users",href:"/appointments/by-users"},{label:"By Reference",href:"/appointments/by-reference"}] },
-  { label:"Laboratory",href:"/laboratory",icon:FlaskConical,permission:"lab.view",children:[{label:"Test List",href:"/laboratory/test-list"},{label:"Test Booking",href:"/laboratory/test-booking",permission:"lab.create"},{label:"Sample Collection",href:"/laboratory/sample-collection"},{label:"Result Entry",href:"/laboratory/result-entry"},{label:"Test Reports",href:"/laboratory/test-reports"}] },
+  { label: "Doctors", href: "/doctors", icon: Stethoscope, permission: "doctor.view" },
+  { label: "Appointments", href: "/appointments", icon: CalendarDays, permission: "appointment.view", children: [{label:"Book a Appointment",href:"/appointments/book",permission:"appointment.create"},{label:"All Appointments",href:"/appointments"},{label:"Unpaid Appointments",href:"/appointments/unpaid"},{label:"Appointments History",href:"/appointments/history",permission:"patient.view"},{label:"Reschedule & Cancellation",href:"/appointments/manage",permission:"appointment.update"},{label:"By Users",href:"/appointments/by-users"},{label:"By Reference",href:"/appointments/by-reference"}] },
+  { label:"Laboratory",href:"/laboratory",icon:FlaskConical,permission:"lab.view",children:[{label:"Test Booking",href:"/laboratory/test-booking",permission:"lab.create"},{label:"Test List",href:"/laboratory/test-list"},{label:"Sample Collection",href:"/laboratory/sample-collection"},{label:"Result Entry",href:"/laboratory/result-entry"},{label:"Test Reports",href:"/laboratory/test-reports"}] },
   {label:"Diagnostic",href:"/diagnostic",icon:FlaskConical,permission:"lab.view",children:[{label:"Pathology Tests",href:"/diagnostic/pathology-tests"},{label:"Radiology Tests",href:"/diagnostic/radiology-tests"}]},
   {label:"Radiology & Imaging",href:"/radiology-imaging",icon:FlaskConical,permission:"lab.view",children:[{label:"Radiology Test List",href:"/radiology-imaging/test-list"},{label:"Radiology Report Entry",href:"/radiology-imaging/report-entry"}]},
-  { label: "OPD", href: "/opd", icon: Stethoscope, permission: "appointment.view" },
-  {label:"IPD",href:"/inpatient",icon:BedDouble,permission:"inpatient.view",children:[{label:"Admissions",href:"/inpatient"},{label:"New Admission",href:"/inpatient/new",permission:"inpatient.admit"},{label:"Bed board",href:"/inpatient/beds"},{label:"Wards & rooms",href:"/inpatient/setup"}]},
+  {label:"IPD",href:"/inpatient",icon:BedDouble,permission:"inpatient.view",children:[{label:"Admissions",href:"/inpatient"},{label:"New Admission",href:"/inpatient/new",permission:"inpatient.admit"},{label:"Bed board",href:"/inpatient/beds"},{label:"Wards & rooms",href:"/inpatient/setup"},{label:"Operation names",href:"/inpatient/operations"},{label:"Assistants",href:"/inpatient/assistants"}]},
   {label:"Collection & Income",href:"/collection-income",icon:TrendingUp,permission:"billing.view",children:[{label:"Doctor Collection",href:"/collection-income/doctor-collection"},{label:"Laboratory",href:"/collection-income/laboratory"}]},
   {label:"Billing",href:"/billing",icon:Wallet,permission:"billing.view",children:[{label:"IPD Billing",href:"/billing/ipd",permission:"inpatient.view",children:[{label:"IPD Bill Management",href:"/billing/ipd"},{label:"Advance & Deposit",href:"/billing/ipd/deposits"},{label:"Payments & Due",href:"/billing/ipd/payments"},{label:"Service Charges",href:"/billing/ipd/services"},{label:"Final Bill & Discharge",href:"/billing/ipd/final"},{label:"IPD Billing Reports",href:"/billing/ipd/reports"}]},{label:"PC",href:"/billing/pc"},{label:"Doctors",href:"/billing/doctors"},{label:"Refund Management",href:"/billing/refunds",children:[{label:"New Refund",href:"/billing/refunds/new",permission:"billing.create"},{label:"Refund History",href:"/billing/refunds/history"},{label:"Refund Approval",href:"/billing/refunds/approval",permission:"billing.approve"}]}]},
   {label:"Dues",href:"/dues",icon:Wallet,permission:"billing.view",children:[{label:"Lab",href:"/dues/lab"}]},
@@ -60,7 +59,7 @@ export function Sidebar() {
   }, [dispatch]);
   const router = useRouter();
   const pathname = usePathname();
-  const [openMenus, setOpenMenus] = useState({"/collection-income":true,"/dues":true,"/settings":true,"/settings/configure":true,"/inpatient":true,"/users":true,"/appointments":true,"/laboratory":true,"/billing":true,"/billing/refunds":true});
+  const [openMenus, setOpenMenus] = useState({});
   const [logout] = useLogoutMutation();
   const { currentData: appearance, isError, refetch } = useGetAppearanceQuery(
     undefined,
@@ -106,7 +105,7 @@ export function Sidebar() {
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 space-y-1 overflow-y-auto p-2">
+      <nav className="flex-1 space-y-1 overflow-y-auto scrollbar-hidden p-2">
         {isError && <button onClick={refetch} className="w-full rounded-md px-3 py-2 text-xs text-muted-foreground" aria-label="Retry loading branding">{collapsed ? "Retry" : "Branding unavailable. Retry"}</button>}
         {visibleNav.map((item) => {
           const Icon = item.icon;

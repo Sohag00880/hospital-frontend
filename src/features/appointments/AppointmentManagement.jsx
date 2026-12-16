@@ -14,7 +14,7 @@ import {formatAddress} from "@/lib/address";
 import {usePatientAppointmentsQuery,useAppointmentDoctorsQuery,useDoctorSchedulesQuery,useAppointmentActionMutation,queryOptions} from "./appointmentsApi";
 
 const dayLabel=value=>new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"}).format(new Date(`${value}T00:00:00Z`));
-const statusLabel=value=>({booked:"Confirmed",in_consultation:"In consultation"}[value] || value[0].toUpperCase()+value.slice(1));
+const statusLabel=value=>({booked:"Incomplete"}[value] || value[0].toUpperCase()+value.slice(1));
 const statusColor=value=>({pending:"border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",cancelled:"border-destructive/20 bg-destructive/5 text-destructive",completed:"border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"}[value] || "border-border bg-muted text-foreground");
 const failure=error=>typeof error==="string"?error:error?.data?.error?.message || "Unable to complete the request. Please try again.";
 function ErrorMessage({error}){return error?<p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{failure(error)}</p>:null;}

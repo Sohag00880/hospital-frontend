@@ -1,4 +1,3 @@
-import {Suspense} from "react";
-import {IpdBilling} from "@/features/billing/IpdBilling";
-export const metadata={title:"IPD Billing"};
-export default function Page(){return <Suspense fallback={<p>Loading IPD Billing?</p>}><IpdBilling view="services"/></Suspense>;}
+import {ServiceChargesPage} from "@/features/billing/ServiceChargesPage";
+export const metadata={title:"Service Charges"};
+export default function Page(){return <ServiceChargesPage/>;}
